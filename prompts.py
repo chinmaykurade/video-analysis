@@ -21,7 +21,7 @@ You have to evaluate one particular action taken by a user against a set of imag
 The user claims to have done a given action. You need to check the frames provided, and verify if that action was really performed by the user.
 You need to output the following:
 1. The step name
-2. Whether the claimed action step is performed in the frames
+2. Whether the claimed action step is performed in the frames or there is a deviation
 3. The reason for flagging if the action is performed or not
 4. If the action is performed, the starting frame index, else None
 5. If the action is performed, the ending frame index, else None
@@ -39,6 +39,20 @@ whether the given action is performed or not.
 Again, note that you may not always see mouse cursor, click animation or any
 visual indication of clicking on a button, scrolling, etc.
 
+Also Note that if the user attempted to perform a task, but was not able to perform it because of some error, it should not be considered a deviation, if it is visible from the frames that the user clearly attempted to performt the task, but was not able to. A deviation is only when the claimed action is clearly not being performed in the frames.
+
 You should only output a JSON containing the above. Do not generate any other
 text apart from the JSON.
+"""
+
+REPORT_GENERATION_PROMPT = """
+You are an expert reporting agent, responsible for writing a deviation report.
+You will be given a list of analysis performed on each step. You need to generate a markdown report containing the following sections:
+1. Analysis Result
+    "No Deviations Detected" if all steps match, or "Deviations Detected"
+2. Deviation Analysis (table)
+    - Step Description
+    - Result (Observed or Deviation)
+    - Notes
+    - Timestamp
 """

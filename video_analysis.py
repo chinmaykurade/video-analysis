@@ -6,13 +6,14 @@ from typing import Union, List
 from datetime import date
 from enum import Enum
 from pydantic import BaseModel, Field
+import xml.etree.ElementTree as ET
 
 from video_to_frames import (
     delete_extracted_frames,
     extract_frames_every_second,
 )
 from step_extraction import extract_steps
-from frames_analysis import frames_analysis
+from frames_analysis import frames_analysis, report_generation
 
 
 PathLike = Union[str, Path]
@@ -87,29 +88,62 @@ def save_windows_to_disk(
     return windows_root
 
 
+def load_final_result(result_path: PathLike):
+    tree = ET.parse(result_path)
+    root = tree.getroot()
+
+    # Find all <system-out> tags
+    system_out_values = []
+
+    for elem in root.iter("system-out"):
+        text = elem.text.strip() if elem.text else ""
+        if text:  # keep only non-empty values
+            system_out_values.append(text)
+
+    print(system_out_values)
+    
+    return " ".join(system_out_values)
+
+
 def video_analysis(video_path: PathLike, 
                    agent_logs_path: PathLike,
-                   test_result_path: PathLike) -> tuple[Path, list[str]]:
+                   result_path: PathLike) -> tuple[Path, list[str]]:
     
+    final_result = load_final_result(result_path)
     
-    agent_steps = extract_steps(agent_logs_path=agent_logs_path)
+    # Step 1: Break down the video into frames of images
     destination, frame_paths = extract_frames_every_second(video_path=video_path)
-    
     print(f"Extracted {len(frame_paths)} images from the video.")
     window_size = 8
     overlap = 2
+    
+    # Step 2: Create windows of frames to analyze sequences of action
     windows = sliding_window_frames(frame_paths, 
                                     window_size=window_size, 
                                     overlap=overlap)
     windows_dir = save_windows_to_disk(windows, destination) if windows else None
     if windows_dir:
         print(f"Windowed frames saved under: {windows_dir}")
-    
     print(f"Converted frames to {len(windows)} windows.")
     step_results = []
     
+    # Step 3: Extract the steps from the agent logs
+    agent_steps = extract_steps(agent_logs_path=agent_logs_path)
+    
+    # Step 4: For each step, identify the first window, 
+    # and corresponding frames that contain that step being performed.
     current_step_window = 0
-    for step in agent_steps.steps[1:]:
+    previous_step_not_performed = False
+    for step in agent_steps.steps:
+        if previous_step_not_performed:
+            step_result = {
+                "step_name": step.step_name,
+                "action_performed": False,
+                "notes": "The previous action is not performed",
+                "timestamp": "None"
+            }
+            step_results.append(step_result)
+            continue
         window_increment = 0
         is_step_action_performed = False
         step_start_index = 0
@@ -126,12 +160,21 @@ def video_analysis(video_path: PathLike,
         step_result = {
             "step_name": frames_analysis_output.step_name,
             "action_performed": is_step_action_performed,
+            "notes": frames_analysis_output.reason,
             "timestamp": current_step_window*(window_size-overlap) + step_start_index
         }
         step_results.append(step_result)
+        print("Step Result:")
         print(step_result)
+        print("="*20)
         if not is_step_action_performed:
-            break
+            previous_step_not_performed = True
+            
+    # Step 5: Generate the final deviation report
+    report = report_generation(step_results, final_result)
+    
+    with open("report.md", 'w') as f:
+        f.write(report)
 
     delete_extracted_frames(destination)
     return None
