@@ -1,0 +1,51 @@
+1. Break down the video into frames of images. 
+    For each image, we should have the timestamp of when it appears in the video.
+    (avg. duration of action, frame deduplication)
+    Extract at interval of 1 second.
+
+
+2. Create windows of frames to analyze sequences of actions.
+    Each window should contain a set number of frames = 8 frames.
+    This will help in understanding the context of actions over time.
+
+
+3. Extract the steps from the agent logs
+    - Step name
+    - Preconditions
+    - Core events
+    - Success indicators
+
+
+4. For each step, identify the first and last window, and corresponding frames 
+    that relate to that step.
+    - start_window, start_frame
+    - end_window, end_frame
+    ((- We can check if the action is completed in the start_window itself
+    in this case we dont need to go further and can break.))
+    - Verify that start_window start_frame of current step is after start_window
+    start_frame of previous step.
+    - This ensures chronological order of steps.
+    ((- Should we take end_window end_frame of previous step as the starting point 
+    instead?))
+
+5. Generate the final deviation report.
+    - For each step, list the identified start and end frames/windows.
+    - Highlight any discrepancies or deviations from expected actions.
+    - Provide timestamps for easy reference.
+    - Summarize overall performance and adherence to expected workflow.
+
+
+
+
+
+
+
+
+
+---------------------------
+Generate a timeline of actions detected in the video.
+    For each frame, get a caption of what is present in the image.
+        - Buttons
+        - Inputs
+        - Modals
+        - Navigation elements
